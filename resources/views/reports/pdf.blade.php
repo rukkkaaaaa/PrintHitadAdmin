@@ -61,6 +61,7 @@
         <thead>
             <tr>
                 <th style="width: 5%">ID</th>
+				<th>Ad Pro Ref</th>
                 <th style="width: 15%">Customer</th>
                 <th style="width: 15%">Category</th>
                 <th style="width: 12%">District</th>
@@ -75,6 +76,7 @@
             @forelse($report['ads'] as $ad)
                 <tr>
                     <td>{{ $ad->id }}</td>
+					<td>{{ $ad->reference_number ?? '-' }}</td>
                     <td>{{ $ad->customer_name }}</td>
                     <td>{{ $ad->category_name }}</td>
                     <td>{{ $ad->district_name }}</td>

@@ -3215,8 +3215,6 @@ public function getHitadApprovedAdvertisements(Request $request)
         ->orderByDesc('advertisements.id')
         ->paginate(30);
 
-    $this->attachApprovedViewLogs($ads, 'ViewHitadApprovedAdvertisementOnce');
-
     $pageTitle = 'Hitad - Approved Advertisements';
     $publication = 'hitad_print';
 
@@ -3277,8 +3275,6 @@ public function getLahipitaApprovedAdvertisements(Request $request)
         ->orderByDesc('advertisements.id')
         ->paginate(30);
 
-    $this->attachApprovedViewLogs($ads, 'ViewLahipitaApprovedAdvertisementOnce');
-
     $pageTitle = 'Lahipita - Approved Advertisements';
     $publication = 'lahipita';
 
@@ -3286,33 +3282,6 @@ public function getLahipitaApprovedAdvertisements(Request $request)
         'advertisements.approved',
         compact('ads', 'pageTitle', 'publication')
     );
-}
-
-
-/**
- * Attach View/Retrieve button logs (from the logs table) to each ad as view_logs.
- */
-private function attachApprovedViewLogs($ads, string $action): void
-{
-    $label = \Illuminate\Support\Str::headline($action);
-
-    $tasks = [];
-    foreach ($ads as $ad) {
-        $tasks[$label . ' (' . $ad->id . ')'] = $ad->id;
-    }
-
-    $logs = $tasks
-        ? DB::table('logs')
-            ->leftJoin('admins', 'logs.admin_id', '=', 'admins.id')
-            ->whereIn('logs.task', array_keys($tasks))
-            ->orderBy('logs.created_at')
-            ->get(['logs.task', 'logs.created_at', 'admins.admin_name'])
-            ->groupBy(fn ($log) => $tasks[$log->task])
-        : collect();
-
-    foreach ($ads as $ad) {
-        $ad->view_logs = $logs->get($ad->id, collect())->values();
-    }
 }
 
 
@@ -3590,8 +3559,8 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
 
 
     /**
-    * Reports page: build report sections for both publications and payment groups.
-    * Accepts `month` (Y-m), `week` (ISO Y-Www), or a custom date range.
+     * Reports page: build report sections for both publications and payment groups.
+     * Accepts either `month` (Y-m) or `week` (ISO Y-Www) input.
      */
     public function reports(Request $request)
     {
@@ -3653,7 +3622,10 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
             $period['start'],
             $period['end']
         );
-        $filename = sprintf('%s_%s_report.pdf', $config['slug'], $period['filename']);
+        $filenamePeriod = $period['type'] === 'week'
+            ? 'week_' . $period['start']->format('o_W')
+            : $period['start']->format('Y_m');
+        $filename = sprintf('%s_%s_report.pdf', $config['slug'], $filenamePeriod);
 
         $html = view('reports.pdf', [
             'title' => $config['title'],
@@ -3663,10 +3635,7 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
             'report' => $report,
         ])->render();
 
-    $pdfBytes = Browsershot::html($html)
-        ->setNodeBinary('/usr/bin/node')
-        ->setNpmBinary('/usr/bin/npm')
-        ->setChromePath('/var/www/betaprint_hitad_admin/storage/puppeteer-cache/chrome/linux-152.0.7977.42/chrome-linux64/chrome')
+    $pdfBytes = $this->configureBrowsershot(Browsershot::html($html))
         ->noSandbox()
         ->format('A4')
         ->showBackground()
@@ -3690,7 +3659,10 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
             $period['start'],
             $period['end']
         );
-        $filename = sprintf('web_combined_%s_%s_report.pdf', $config['slug'], $period['filename']);
+        $filenamePeriod = $period['type'] === 'week'
+            ? 'week_' . $period['start']->format('o_W')
+            : $period['start']->format('Y_m');
+        $filename = sprintf('web_combined_%s_%s_report.pdf', $config['slug'], $filenamePeriod);
 
         $html = view('reports.pdf', [
             'title' => $config['title'],
@@ -3700,10 +3672,7 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
             'report' => $report,
         ])->render();
 
-        $pdfBytes = Browsershot::html($html)
-            ->setNodeBinary('/usr/bin/node')
-            ->setNpmBinary('/usr/bin/npm')
-            ->setChromePath('/var/www/betaprint_hitad_admin/storage/puppeteer-cache/chrome/linux-152.0.7977.42/chrome-linux64/chrome')
+        $pdfBytes = $this->configureBrowsershot(Browsershot::html($html))
             ->noSandbox()
             ->format('A4')
             ->showBackground()
@@ -3790,101 +3759,111 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
     }
 
     /**
-    * Resolve the selected month, ISO week, or custom range into inclusive dates.
+     * Resolve the selected month or ISO week into an inclusive date range.
      */
-    private function resolveReportPeriod(Request $request): array
-    {
-        $requestedPeriod = $request->input('period');
-        $type = in_array($requestedPeriod, ['week', 'custom'], true)
-            ? $requestedPeriod
-            : ($request->filled('week') && !$request->filled('month') ? 'week' : 'month');
 
-        $monthInput = $request->input('month', now()->format('Y-m'));
-        $weekInput = $request->input('week', now()->format('o-\\WW'));
+private function resolveReportPeriod(Request $request): array
+{
+    // CUSTOM DATE RANGE
+    if ($request->input('period') === 'custom') {
 
-        if ($type === 'custom') {
-            $validated = $request->validate([
-                'start_date' => ['required', 'date_format:Y-m-d'],
-                'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
-            ]);
+        $request->validate([
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+        ]);
 
-            $start = Carbon::createFromFormat('!Y-m-d', $validated['start_date'])->startOfDay();
-            $end = Carbon::createFromFormat('!Y-m-d', $validated['end_date'])->endOfDay();
-            $startDateInput = $start->format('Y-m-d');
-            $endDateInput = $end->format('Y-m-d');
-            $rangeLabel = $start->format('M j, Y') . ' – ' . $end->format('M j, Y');
+        $start = Carbon::parse($request->input('start_date'))->startOfDay();
+        $end = Carbon::parse($request->input('end_date'))->endOfDay();
 
-            return [
-                'type' => 'custom',
-                'name' => 'Custom Date Range',
-                'input' => $startDateInput . ' to ' . $endDateInput,
-                'startDateInput' => $startDateInput,
-                'endDateInput' => $endDateInput,
-                'weekInput' => $weekInput,
-                'monthInput' => $monthInput,
-                'label' => $rangeLabel,
-                'filename' => 'custom_' . $start->format('Y_m_d') . '_to_' . $end->format('Y_m_d'),
-                'start' => $start,
-                'end' => $end,
-            ];
-        }
-
-        if ($type === 'week') {
-            if (preg_match('/^(\d{4})-W(\d{2})$/', (string) $weekInput, $matches)) {
-                $start = Carbon::now()->setISODate((int) $matches[1], (int) $matches[2], 1)->startOfDay();
-                if ($start->format('o-\\WW') !== $weekInput) {
-                    $start = now()->startOfWeek(Carbon::MONDAY);
-                }
-            } else {
-                $start = now()->startOfWeek(Carbon::MONDAY);
-            }
-
-            $end = $start->copy()->addDays(6)->endOfDay();
-            $weekInput = $start->format('o-\\WW');
-
-            return [
-                'type' => 'week',
-                'name' => 'Week',
-                'input' => $weekInput,
-                'weekInput' => $weekInput,
-                'monthInput' => $monthInput,
-                'startDateInput' => $start->toDateString(),
-                'endDateInput' => $end->toDateString(),
-                'label' => sprintf(
-                    'Week %s, %s (%s – %s)',
-                    $start->format('W'),
-                    $start->format('o'),
-                    $start->format('M j, Y'),
-                    $end->format('M j, Y')
-                ),
-                'filename' => 'week_' . $start->format('o_W'),
-                'start' => $start,
-                'end' => $end,
-            ];
-        }
-
-        try {
-            $start = Carbon::createFromFormat('Y-m', (string) $monthInput)->startOfMonth();
-        } catch (\Throwable $e) {
-            $start = now()->startOfMonth();
-        }
-
-        $monthInput = $start->format('Y-m');
+        $startDateInput = $start->toDateString();
+        $endDateInput = $end->toDateString();
 
         return [
-            'type' => 'month',
-            'name' => 'Month',
-            'input' => $monthInput,
+            'type' => 'custom',
+            'name' => 'Custom',
+            'input' => $startDateInput . '_to_' . $endDateInput,
+            'monthInput' => now()->format('Y-m'),
+            'weekInput' => now()->format('o-\WW'),
+            'startDateInput' => $startDateInput,
+            'endDateInput' => $endDateInput,
+            'label' => $start->format('M j, Y') . ' – ' . $end->format('M j, Y'),
+            'start' => $start,
+            'end' => $end,
+        ];
+    }
+
+    // MONTH OR WEEK
+    $type = $request->input('period') === 'week'
+        || ($request->filled('week') && !$request->filled('month'))
+        ? 'week'
+        : 'month';
+
+    $monthInput = $request->input('month', now()->format('Y-m'));
+    $weekInput = $request->input('week', now()->format('o-\WW'));
+
+    if ($type === 'week') {
+
+        if (preg_match('/^(\d{4})-W(\d{2})$/', (string) $weekInput, $matches)) {
+            $start = Carbon::now()->setISODate(
+                (int) $matches[1],
+                (int) $matches[2],
+                1
+            )->startOfDay();
+
+            if ($start->format('o-\WW') !== $weekInput) {
+                $start = now()->startOfWeek(Carbon::MONDAY);
+            }
+        } else {
+            $start = now()->startOfWeek(Carbon::MONDAY);
+        }
+
+        $end = $start->copy()->addDays(6)->endOfDay();
+        $weekInput = $start->format('o-\WW');
+
+        return [
+            'type' => 'week',
+            'name' => 'Week',
+            'input' => $weekInput,
             'weekInput' => $weekInput,
             'monthInput' => $monthInput,
             'startDateInput' => $start->toDateString(),
-            'endDateInput' => $start->copy()->endOfMonth()->toDateString(),
-            'label' => $start->format('F Y'),
-            'filename' => $start->format('Y_m'),
+            'endDateInput' => $end->toDateString(),
+            'label' => sprintf(
+                'Week %s, %s (%s – %s)',
+                $start->format('W'),
+                $start->format('o'),
+                $start->format('M j, Y'),
+                $end->format('M j, Y')
+            ),
             'start' => $start,
-            'end' => $start->copy()->endOfMonth(),
+            'end' => $end,
         ];
     }
+
+    try {
+        $start = Carbon::createFromFormat('Y-m', (string) $monthInput)
+            ->startOfMonth();
+    } catch (\Throwable $e) {
+        $start = now()->startOfMonth();
+    }
+
+    $monthInput = $start->format('Y-m');
+    $end = $start->copy()->endOfMonth();
+
+    return [
+        'type' => 'month',
+        'name' => 'Month',
+        'input' => $monthInput,
+        'weekInput' => $weekInput,
+        'monthInput' => $monthInput,
+        'startDateInput' => $start->toDateString(),
+        'endDateInput' => $end->toDateString(),
+        'label' => $start->format('F Y'),
+        'start' => $start,
+        'end' => $end,
+    ];
+}
+
 
     /**
     * Build an advertisement report for a date range and payment group (paid/unpaid).
@@ -3915,6 +3894,7 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
             ])
             ->select(
                 'advertisements.id',
+				'advertisements.reference_number',
                 'advertisements.advertisement_description',
                 'advertisements.publish_date',
                 'advertisements.publication',
@@ -3972,6 +3952,7 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
             ])
             ->select(
                 'advertisements.id',
+				'advertisements.reference_number',
                 'advertisements.category_id',
                 'advertisements.publication',
                 'advertisements.advertisement_description',
@@ -4014,6 +3995,34 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
             'total_web_combined_charge' => $totalWebCombinedCharge,
             'ads' => $ads,
         ];
+    }
+
+    private function configureBrowsershot(Browsershot $browser): Browsershot
+    {
+        $defaultNodeBinary = PHP_OS_FAMILY === 'Windows'
+            ? 'C:\\Program Files\\nodejs\\node.exe'
+            : '/usr/bin/node';
+        $defaultNpmBinary = PHP_OS_FAMILY === 'Windows'
+            ? 'C:\\Program Files\\nodejs\\npm.cmd'
+            : '/usr/bin/npm';
+
+        $nodeBinary = env('BROWSERSHOT_NODE_BINARY', $defaultNodeBinary);
+        $npmBinary = env('BROWSERSHOT_NPM_BINARY', $defaultNpmBinary);
+        $chromePath = env('BROWSERSHOT_CHROME_PATH');
+
+        if ($nodeBinary !== '') {
+            $browser->setNodeBinary($nodeBinary);
+        }
+
+        if ($npmBinary !== '') {
+            $browser->setNpmBinary($npmBinary);
+        }
+
+        if ($chromePath) {
+            $browser->setChromePath($chromePath);
+        }
+
+        return $browser;
     }
 
     public function downloadAdvertisement($id)
@@ -4060,6 +4069,8 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
         if (!$ad) {
             abort(404);
         }
+
+        $publication = (string) ($ad->publication ?? 'hitad_print');
 
         $criterias = DB::table('advertisement_criterias')
             ->where('category_id', $ad->category_id)
@@ -4115,13 +4126,14 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
                 }
             }
 
-            $areaKey = (int) ($ad->web_combined_ad_hitadlk ?? 0) === 1
-                ? ($publication === 'lahipita' ? 'lahipita_web_combined_ads' : 'hitad_web_combined_ads')
-                : ($publication === 'lahipita' ? 'lahipita_approved_ads' : 'hitad_approved_ads');
-            TeamAreaActivityLog::record($areaKey, 'Retrieve', (int) $id);
-
-            TeamAreaActivityLog::record('print_on_hitad_paper_ads', 'Retrieve', (int) $id);
         }
+
+        $areaKey = (int) ($ad->web_combined_ad_hitadlk ?? 0) === 1
+            ? ($publication === 'lahipita' ? 'lahipita_web_combined_ads' : 'hitad_web_combined_ads')
+            : ($publication === 'lahipita' ? 'lahipita_approved_ads' : 'hitad_approved_ads');
+        TeamAreaActivityLog::record($areaKey, 'Retrieve', (int) $id);
+
+        TeamAreaActivityLog::record('print_on_hitad_paper_ads', 'Retrieve', (int) $id);
 
         $images = DB::table('advertisement_images')
             ->where('advertisement_id', $id)
@@ -4131,15 +4143,12 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
 
         $html = view('advertisements.pdf', compact('ad', 'criterias', 'criteriaValues'))->render();
 
-           $pdfBytes = Browsershot::html($html)
-    ->setNodeBinary('/usr/bin/node')
-    ->setNpmBinary('/usr/bin/npm')
-    ->setChromePath('/var/www/betaprint_hitad_admin/storage/puppeteer-cache/chrome/linux-152.0.7977.42/chrome-linux64/chrome')
-    ->noSandbox()
-    ->format('A4')
-    ->showBackground()
-    ->waitUntilNetworkIdle()
-    ->pdf();
+        $pdfBytes = $this->configureBrowsershot(Browsershot::html($html))
+            ->noSandbox()
+            ->format('A4')
+            ->showBackground()
+            ->waitUntilNetworkIdle()
+            ->pdf();
 
         $zipName = "advertisement_{$id}.zip";
 
@@ -4856,6 +4865,7 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
             $advertisementData['translated_reference_number'] = $request->translated_reference_number;
             $advertisementData['retyped_reference_number_2'] = $request->retyped_reference_number_2;
             $advertisementData['retyped_reference_number_3'] = $request->retyped_reference_number_3;
+
 
             if ($topAdSupported) {
                 $advertisementData['top_ad'] = $request->boolean('top_ad');

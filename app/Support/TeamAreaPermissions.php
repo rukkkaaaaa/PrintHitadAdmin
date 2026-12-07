@@ -14,6 +14,14 @@ class TeamAreaPermissions
     ];
 
     public const AREAS = [
+		'reports' => [
+    'label' => 'Reports',
+    'path' => 'reports',
+    'patterns' => [
+        ['GET', 'reports'],
+        ['GET', 'reports/*'],
+    ],
+],
         'lahipita_web_combined_ads' => [
             'label' => 'Lahipita Web Combined Ads',
             'path' => 'advertisements/lahipita/web-combined-ads',

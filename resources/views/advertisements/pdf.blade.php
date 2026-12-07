@@ -103,7 +103,7 @@
             <td>{{ $ad->advertisement_description }}</td>
         </tr>
 
-        <tr>
+	<tr>
             <td class="label">Retyped Description</td>
             <td>{{ $ad->retyped_advertisement_description ?: '-' }}</td>
         </tr>

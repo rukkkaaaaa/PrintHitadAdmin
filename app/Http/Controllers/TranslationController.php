@@ -185,6 +185,7 @@ class TranslationController extends Controller
             ],
         ], [
             'reference_number.required' => 'Retyped reference number 1 is required before sending for translation.',
+            
         ]);
 
         $sentAt = DB::transaction(function () use ($id, $validated) {

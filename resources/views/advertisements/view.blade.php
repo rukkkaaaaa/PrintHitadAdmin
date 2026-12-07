@@ -44,13 +44,13 @@
 
 <div class="card">
     <div class="card-body">
-
         <!-- Title -->
         <h4>Advertisement #{{ $ad->id }}</h4>
 
         <!-- Ad Info -->
         <p><strong>Description:</strong> {{ $ad->advertisement_description }}</p>
         <p><strong>Retyped Description:</strong> {{ $ad->retyped_advertisement_description ?: '—' }}</p>
+		<p><strong>AD Pro ref:</strong> {{ $ad->reference_number }}</p>
         <hr>
 
         <p><strong>Publication:</strong> {{ $ad->publication }}</p>
