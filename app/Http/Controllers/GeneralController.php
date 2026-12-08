@@ -56,7 +56,7 @@ class GeneralController extends Controller
         }
 
         if ($from) {
-            return $query->whereDate($column, $from);
+            return $query->whereDate($column, '>=', $from);
         }
 
         if ($to) {
@@ -2241,6 +2241,29 @@ class GeneralController extends Controller
             || str_contains($sinhalaName, 'මංගල යෝජනා');
     }
 
+    public function shouldShowAdditionalReferenceNumbers(int $categoryId): bool
+    {
+        $category = DB::table('categories')
+            ->select('category_name_en', 'category_name_si')
+            ->where('id', $categoryId)
+            ->first();
+
+        if (!$category) {
+            return false;
+        }
+
+        $englishName = mb_strtolower(
+            trim((string) ($category->category_name_en ?? '')),
+            'UTF-8'
+        );
+        $sinhalaName = trim((string) ($category->category_name_si ?? ''));
+
+        return str_contains($englishName, 'matrimonial')
+            || (str_contains($englishName, 'mangala') && str_contains($englishName, 'kinkini'))
+            || str_contains($sinhalaName, 'මංගල යෝජනා')
+            || str_contains($sinhalaName, 'මංගල කිංකිණි');
+    }
+
 
     /**
     * Get Web Combined Ad price from general_settings.
@@ -3165,7 +3188,7 @@ class GeneralController extends Controller
  */
 public function getHitadApprovedAdvertisements(Request $request)
 {
-    $ads = DB::table('advertisements')
+    $query = DB::table('advertisements')
         ->join(
             'customers',
             'advertisements.customer_id',
@@ -3195,9 +3218,11 @@ public function getHitadApprovedAdvertisements(Request $request)
         ->where(function ($query) {
             $query->whereNull('advertisements.print_combined_ad_hitadprint')
                 ->orWhere('advertisements.print_combined_ad_hitadprint', 0);
-            })
+        });
 
-        ->select(
+    $this->applyAdvertisementPublishDateFilters($query, $request);
+
+    $ads = $query->select(
             'advertisements.id',
             'advertisements.publish_date',
             'advertisements.publication',
@@ -3213,7 +3238,8 @@ public function getHitadApprovedAdvertisements(Request $request)
             'viewer_admin.admin_name as viewed_admin_name'
         )
         ->orderByDesc('advertisements.id')
-        ->paginate(30);
+        ->paginate(30)
+        ->appends($request->only(['publish_date_from', 'publish_date_to']));
 
     $pageTitle = 'Hitad - Approved Advertisements';
     $publication = 'hitad_print';
@@ -3230,7 +3256,7 @@ public function getHitadApprovedAdvertisements(Request $request)
  */
 public function getLahipitaApprovedAdvertisements(Request $request)
 {
-    $ads = DB::table('advertisements')
+    $query = DB::table('advertisements')
         ->join(
             'customers',
             'advertisements.customer_id',
@@ -3255,9 +3281,11 @@ public function getLahipitaApprovedAdvertisements(Request $request)
 
         // Only approved advertisements
         ->whereNotNull('advertisements.approved_by_admin_id')
-        ->whereNotNull('advertisements.approved_at')
+        ->whereNotNull('advertisements.approved_at');
 
-        ->select(
+    $this->applyAdvertisementPublishDateFilters($query, $request);
+
+    $ads = $query->select(
             'advertisements.id',
             'advertisements.publish_date',
             'advertisements.publication',
@@ -3273,7 +3301,8 @@ public function getLahipitaApprovedAdvertisements(Request $request)
             'viewer_admin.admin_name as viewed_admin_name'
         )
         ->orderByDesc('advertisements.id')
-        ->paginate(30);
+        ->paginate(30)
+        ->appends($request->only(['publish_date_from', 'publish_date_to']));
 
     $pageTitle = 'Lahipita - Approved Advertisements';
     $publication = 'lahipita';
@@ -3638,6 +3667,7 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
     $pdfBytes = $this->configureBrowsershot(Browsershot::html($html))
         ->noSandbox()
         ->format('A4')
+        ->landscape()
         ->showBackground()
         ->waitUntilNetworkIdle()
         ->pdf();
@@ -3675,6 +3705,7 @@ private function viewPrintOnHitadPaperOnce($id, string $publication)
         $pdfBytes = $this->configureBrowsershot(Browsershot::html($html))
             ->noSandbox()
             ->format('A4')
+            ->landscape()
             ->showBackground()
             ->waitUntilNetworkIdle()
             ->pdf();
@@ -3894,7 +3925,9 @@ private function resolveReportPeriod(Request $request): array
             ])
             ->select(
                 'advertisements.id',
-				'advertisements.reference_number',
+                'advertisements.lahipita_reference_number',
+                'advertisements.hitad_reference_number',
+                'advertisements.web_reference_number',
                 'advertisements.advertisement_description',
                 'advertisements.publish_date',
                 'advertisements.publication',
@@ -3952,7 +3985,9 @@ private function resolveReportPeriod(Request $request): array
             ])
             ->select(
                 'advertisements.id',
-				'advertisements.reference_number',
+                'advertisements.lahipita_reference_number',
+                'advertisements.hitad_reference_number',
+                'advertisements.web_reference_number',
                 'advertisements.category_id',
                 'advertisements.publication',
                 'advertisements.advertisement_description',
@@ -4601,6 +4636,10 @@ private function resolveReportPeriod(Request $request): array
         'top_ad'
     );
 
+    $showAdditionalReferenceNumbers = $this->shouldShowAdditionalReferenceNumbers(
+        (int) $ad->category_id
+    );
+
     $webCombinedRate = $this->resolveWebCombinedAdRate(
         (string) $ad->publication,
         (int) $ad->category_id
@@ -4616,7 +4655,7 @@ private function resolveReportPeriod(Request $request): array
             : null
     );
 
-    return view('advertisements.edit', compact('ad','categories','districts','cities','criterias','criteriaOptions','criteriaValues','tints','generalSettings','topAdSupported','webCombinedRate','printOnHitadPaperRate','currentTintPrice','promoCodes','translationMode'));
+    return view('advertisements.edit', compact('ad','categories','districts','cities','criterias','criteriaOptions','criteriaValues','tints','generalSettings','topAdSupported','webCombinedRate','printOnHitadPaperRate','currentTintPrice','promoCodes','translationMode','showAdditionalReferenceNumbers'));
     }
 
     /**
@@ -4638,6 +4677,9 @@ private function resolveReportPeriod(Request $request): array
                 $isApprove = $request->input('action') === 'approve';
         $isLahipitaAdvertisement =
             trim((string) ($existingAd->publication ?? '')) === 'lahipita';
+            $showAdditionalReferenceNumbers = $this->shouldShowAdditionalReferenceNumbers(
+                (int) $existingAd->category_id
+            );
             $translationRequested = $isLahipitaAdvertisement && !empty($existingAd->translation_requested_at ?? null);
             $requiresTranslationForApproval = $isApprove && $translationRequested;
                 $this->ensureRetypedAdvertisementDescriptionColumnExists();
@@ -4645,21 +4687,22 @@ private function resolveReportPeriod(Request $request): array
                 $this->ensureReferenceNumberColumnExists();
                 $this->ensureTranslatedDescriptionAndReferenceColumnsExist();
                 $this->ensureTranslatedAdvertisementDescriptionDoneColumnExists();
+                $this->ensureAdditionalReferenceNumberColumnsExist();
 
         $referenceNumberRules = [
             'required','string','max:255',
-            Rule::unique('advertisements', 'reference_number')->ignore($id),];
+            Rule::unique('advertisements', 'lahipita_reference_number')->ignore($id),];
         $translatedReferenceNumberRules = [
             $requiresTranslationForApproval ? 'required' : 'nullable','string','max:255',
             Rule::unique('advertisements', 'translated_reference_number')->ignore($id),
         ];
         $secondRetypedReferenceNumberRules = [
             'nullable','string','max:255',
-            Rule::unique('advertisements', 'retyped_reference_number_2')->ignore($id),
+            Rule::unique('advertisements', 'hitad_reference_number')->ignore($id),
         ];
         $thirdRetypedReferenceNumberRules = [
             'nullable','string','max:255',
-            Rule::unique('advertisements', 'retyped_reference_number_3')->ignore($id),
+            Rule::unique('advertisements', 'web_reference_number')->ignore($id),
         ];
 
         $retypedDescriptionRules = [
@@ -4697,10 +4740,13 @@ private function resolveReportPeriod(Request $request): array
             'nic_back_image' => 'nullable|image|mimes:jpg,jpeg,png|max:5120',
             'email' => 'nullable|email|max:255',
             'action' => 'required|in:save,approve',
-            'reference_number' => $referenceNumberRules,
+            'lahipita_reference_number' => $referenceNumberRules,
             'translated_reference_number' => $translatedReferenceNumberRules,
-            'retyped_reference_number_2' => $secondRetypedReferenceNumberRules,
-            'retyped_reference_number_3' => $thirdRetypedReferenceNumberRules,
+            'hitad_reference_number' => $secondRetypedReferenceNumberRules,
+            'web_reference_number' => $thirdRetypedReferenceNumberRules,
+            'hitad_metromonial_ref' => [Rule::prohibitedIf(!$showAdditionalReferenceNumbers), 'nullable', 'string', 'max:255', Rule::unique('advertisements', 'hitad_metromonial_ref')->ignore($id)],
+            'lahipita_metromonial_ref' => [Rule::prohibitedIf(!$showAdditionalReferenceNumbers), 'nullable', 'string', 'max:255', Rule::unique('advertisements', 'lahipita_metromonial_ref')->ignore($id)],
+            'web_ad_metromonial_ref' => [Rule::prohibitedIf(!$showAdditionalReferenceNumbers), 'nullable', 'string', 'max:255', Rule::unique('advertisements', 'web_ad_metromonial_ref')->ignore($id)],
             'translated_advertisement_description' => $translatedDescriptionRules,
             'retyped_advertisement_description' => $retypedDescriptionRules,
             'retyped_advertisement_description_done' => $isApprove ? 'required|accepted' : 'nullable|boolean',
@@ -4753,10 +4799,10 @@ private function resolveReportPeriod(Request $request): array
             'criteria_image' => 'nullable|array',
             'criteria_image.*' => 'nullable|image|mimes:jpg,jpeg,png,gif|max:4096',
        ], [
-    'reference_number.unique' => 'This reference number is already used by another advertisement.',
+    'lahipita_reference_number.unique' => 'This Lahipita reference number is already used by another advertisement.',
         'translated_reference_number.unique' => 'This translated reference number is already used by another advertisement.',
-        'retyped_reference_number_2.unique' => 'This second retyped reference number is already used by another advertisement.',
-        'retyped_reference_number_3.unique' => 'This third retyped reference number is already used by another advertisement.',
+        'hitad_reference_number.unique' => 'This HitAd reference number is already used by another advertisement.',
+        'web_reference_number.unique' => 'This Web reference number is already used by another advertisement.',
 ]);
 
         if ($request->filled('advertisement_tint_id')) {
@@ -4783,7 +4829,7 @@ private function resolveReportPeriod(Request $request): array
                 ->withInput();
         }
 
-        DB::transaction(function () use ($request, $id, $canEditPaymentFields, $topAdSupported, $selectedPromoCode) {
+        DB::transaction(function () use ($request, $id, $canEditPaymentFields, $topAdSupported, $selectedPromoCode, $showAdditionalReferenceNumbers) {
             $ad = DB::table('advertisements')->where('id', $id)->first();
             $payment = DB::table('payments')->where('advertisement_id', $id)->first();
 
@@ -4857,14 +4903,21 @@ private function resolveReportPeriod(Request $request): array
                     }
                 }
 
-            if (Schema::hasColumn('advertisements', 'reference_number')) {
-                $advertisementData['reference_number'] = $request->reference_number;
+            if (Schema::hasColumn('advertisements', 'lahipita_reference_number')) {
+                $advertisementData['lahipita_reference_number'] = $request->lahipita_reference_number;
             } elseif (Schema::hasColumn('advertisements', 'order_ref')) {
-                $advertisementData['order_ref'] = $request->reference_number;
+                $advertisementData['order_ref'] = $request->lahipita_reference_number;
             }
             $advertisementData['translated_reference_number'] = $request->translated_reference_number;
-            $advertisementData['retyped_reference_number_2'] = $request->retyped_reference_number_2;
-            $advertisementData['retyped_reference_number_3'] = $request->retyped_reference_number_3;
+            $advertisementData['hitad_reference_number'] = $request->hitad_reference_number;
+            $advertisementData['web_reference_number'] = $request->web_reference_number;
+            if ($showAdditionalReferenceNumbers) {
+                foreach (['hitad_metromonial_ref', 'lahipita_metromonial_ref', 'web_ad_metromonial_ref'] as $additionalReferenceField) {
+                    if ($request->exists($additionalReferenceField)) {
+                        $advertisementData[$additionalReferenceField] = $request->input($additionalReferenceField);
+                    }
+                }
+            }
 
 
             if ($topAdSupported) {
@@ -5160,17 +5213,17 @@ private function resolveReportPeriod(Request $request): array
                 }
                 TeamAreaActivityLog::record($areaKey, 'Approve', (int) $id);
                 if ($publication === 'lahipita') {
-                    return redirect('/advertisements/lahipita/approved')
+                    return redirect('/advertisements/' . $id . '/edit')
                         ->with('success', 'Lahipita advertisement approved successfully!');
                     }
                 if ($publication === 'hitad_print') {
-                    return redirect('/advertisements/hitad/approved')
+                    return redirect('/advertisements/' . $id . '/edit')
                         ->with('success', 'Hitad advertisement approved successfully!');
                     }
-                return redirect('/advertisements')
+                return redirect('/advertisements/' . $id . '/edit')
                     ->with('success', 'Advertisement approved successfully!');
                 }
-                return redirect('/advertisements')
+                return redirect('/advertisements/' . $id . '/edit')
                     ->with('success', 'Advertisement updated successfully!');
             }
 
@@ -5234,12 +5287,12 @@ public function getHitadPrintUnpaidAdvertisements(Request $request)
     
     private function ensureReferenceNumberColumnExists(): void
     {
-        if (Schema::hasColumn('advertisements', 'reference_number')) {
+        if (Schema::hasColumn('advertisements', 'lahipita_reference_number')) {
             return;
         }
 
         Schema::table('advertisements', function (Blueprint $table) {
-            $table->string('reference_number')->nullable()->after('retyped_advertisement_description_done');
+            $table->string('lahipita_reference_number')->nullable()->after('retyped_advertisement_description_done');
         });
     }
 
@@ -5250,13 +5303,24 @@ public function getHitadPrintUnpaidAdvertisements(Request $request)
                 $table->text('translated_advertisement_description')->nullable()->after('advertisement_description');
             }
             if (!Schema::hasColumn('advertisements', 'translated_reference_number')) {
-                $table->string('translated_reference_number')->nullable()->after('reference_number');
+                $table->string('translated_reference_number')->nullable()->after('lahipita_reference_number');
             }
-            if (!Schema::hasColumn('advertisements', 'retyped_reference_number_2')) {
-                $table->string('retyped_reference_number_2')->nullable()->after('translated_reference_number');
+            if (!Schema::hasColumn('advertisements', 'hitad_reference_number')) {
+                $table->string('hitad_reference_number')->nullable()->after('translated_reference_number');
             }
-            if (!Schema::hasColumn('advertisements', 'retyped_reference_number_3')) {
-                $table->string('retyped_reference_number_3')->nullable()->after('retyped_reference_number_2');
+            if (!Schema::hasColumn('advertisements', 'web_reference_number')) {
+                $table->string('web_reference_number')->nullable()->after('hitad_reference_number');
+            }
+        });
+    }
+
+    private function ensureAdditionalReferenceNumberColumnsExist(): void
+    {
+        Schema::table('advertisements', function (Blueprint $table) {
+            foreach (['hitad_metromonial_ref', 'lahipita_metromonial_ref', 'web_ad_metromonial_ref'] as $column) {
+                if (!Schema::hasColumn('advertisements', $column)) {
+                    $table->string($column)->nullable();
+                }
             }
         });
     }

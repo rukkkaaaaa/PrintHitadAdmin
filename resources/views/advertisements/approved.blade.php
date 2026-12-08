@@ -71,6 +71,34 @@
         @endif
 
 
+        <form action="{{ url()->current() }}" method="GET" class="row g-2 align-items-end mb-3">
+            <div class="col-md-3">
+                <label for="publish_date_from" class="form-label">Publish date from</label>
+                <input
+                    type="date"
+                    id="publish_date_from"
+                    name="publish_date_from"
+                    class="form-control"
+                    value="{{ request('publish_date_from') }}"
+                >
+            </div>
+            <div class="col-md-3">
+                <label for="publish_date_to" class="form-label">Publish date to</label>
+                <input
+                    type="date"
+                    id="publish_date_to"
+                    name="publish_date_to"
+                    class="form-control"
+                    value="{{ request('publish_date_to') }}"
+                >
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                <a href="{{ url()->current() }}" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+
+
         <div class="card ads-card">
 
             <div class="card-body p-0">

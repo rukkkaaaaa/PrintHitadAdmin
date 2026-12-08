@@ -154,9 +154,11 @@ class TranslationController extends Controller
         $role = strtolower(trim((string) data_get(session('user'), 'role', '')));
         abort_unless(in_array($role, ['administrative level', 'super admin', 'advertising admin'], true), 403);
 
-        $sourceAd = DB::table('advertisements')->where('id', $id)->first(['id', 'publication']);
+        $sourceAd = DB::table('advertisements')->where('id', $id)->first(['id', 'publication', 'category_id']);
         abort_unless($sourceAd, 404);
         abort_unless(trim((string) ($sourceAd->publication ?? '')) === 'lahipita', 404);
+        $showAdditionalReferenceNumbers = app(GeneralController::class)
+            ->shouldShowAdditionalReferenceNumbers((int) $sourceAd->category_id);
 
         $validated = $request->validate([
             'retyped_advertisement_description' => [
@@ -165,26 +167,47 @@ class TranslationController extends Controller
                 $this->descriptionWordLimitRule((string) ($sourceAd->publication ?? 'hitad_print')),
             ],
             'retyped_description_confirmed' => ['required', 'accepted'],
-            'reference_number' => [
+            'lahipita_reference_number' => [
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('advertisements', 'reference_number')->ignore($id),
+                Rule::unique('advertisements', 'lahipita_reference_number')->ignore($id),
             ],
-            'retyped_reference_number_2' => [
+            'hitad_reference_number' => [
                 'nullable',
                 'string',
                 'max:255',
-                Rule::unique('advertisements', 'retyped_reference_number_2')->ignore($id),
+                Rule::unique('advertisements', 'hitad_reference_number')->ignore($id),
             ],
-            'retyped_reference_number_3' => [
+            'web_reference_number' => [
                 'nullable',
                 'string',
                 'max:255',
-                Rule::unique('advertisements', 'retyped_reference_number_3')->ignore($id),
+                Rule::unique('advertisements', 'web_reference_number')->ignore($id),
+            ],
+            'hitad_metromonial_ref' => [
+                Rule::prohibitedIf(!$showAdditionalReferenceNumbers),
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('advertisements', 'hitad_metromonial_ref')->ignore($id),
+            ],
+            'lahipita_metromonial_ref' => [
+                Rule::prohibitedIf(!$showAdditionalReferenceNumbers),
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('advertisements', 'lahipita_metromonial_ref')->ignore($id),
+            ],
+            'web_ad_metromonial_ref' => [
+                Rule::prohibitedIf(!$showAdditionalReferenceNumbers),
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('advertisements', 'web_ad_metromonial_ref')->ignore($id),
             ],
         ], [
-            'reference_number.required' => 'Retyped reference number 1 is required before sending for translation.',
+            'lahipita_reference_number.required' => 'Lahipita Reference Number is required before sending for translation.',
             
         ]);
 
@@ -209,11 +232,17 @@ class TranslationController extends Controller
             $update = [
                 'translation_requested_at' => $sentAt,
                 'translation_requested_by_admin_id' => data_get(session('user'), 'id'),
-                'reference_number' => $validated['reference_number'],
-                'retyped_reference_number_2' => $validated['retyped_reference_number_2'] ?? null,
-                'retyped_reference_number_3' => $validated['retyped_reference_number_3'] ?? null,
+                'lahipita_reference_number' => $validated['lahipita_reference_number'],
+                'hitad_reference_number' => $validated['hitad_reference_number'] ?? null,
+                'web_reference_number' => $validated['web_reference_number'] ?? null,
                 'updated_at' => $sentAt,
             ];
+
+            foreach (['hitad_metromonial_ref', 'lahipita_metromonial_ref', 'web_ad_metromonial_ref'] as $field) {
+                if (array_key_exists($field, $validated)) {
+                    $update[$field] = $validated[$field] ?? null;
+                }
+            }
 
             if (!(bool) $advertisement->retyped_advertisement_description_done) {
                 $update['retyped_advertisement_description'] = $validated['retyped_advertisement_description'];

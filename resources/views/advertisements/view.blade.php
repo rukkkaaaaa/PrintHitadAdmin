@@ -50,7 +50,34 @@
         <!-- Ad Info -->
         <p><strong>Description:</strong> {{ $ad->advertisement_description }}</p>
         <p><strong>Retyped Description:</strong> {{ $ad->retyped_advertisement_description ?: '—' }}</p>
-		<p><strong>AD Pro ref:</strong> {{ $ad->reference_number }}</p>
+        <h5 class="mt-3 mb-2">Ad Pro Reference Numbers</h5>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <p><strong>Ad Pro Lahipita:</strong> {{ $ad->lahipita_reference_number ?: '—' }}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Ad Pro HitAd:</strong> {{ $ad->hitad_reference_number ?: '—' }}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Ad Pro Web:</strong> {{ $ad->web_reference_number ?: '—' }}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Translated Reference Number:</strong> {{ $ad->translated_reference_number ?: '—' }}</p>
+            </div>
+        </div>
+
+        <h5 class="mt-2 mb-2">Box Numbers</h5>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <p><strong>Lahipita Metromonial:</strong> {{ $ad->lahipita_metromonial_ref ?: '—' }}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>HitAd Metromonial:</strong> {{ $ad->hitad_metromonial_ref ?: '—' }}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Web Ad Metromonial:</strong> {{ $ad->web_ad_metromonial_ref ?: '—' }}</p>
+            </div>
+        </div>
         <hr>
 
         <p><strong>Publication:</strong> {{ $ad->publication }}</p>

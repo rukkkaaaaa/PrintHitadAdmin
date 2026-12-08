@@ -220,7 +220,28 @@
 
         @media (max-width: 767px) {
             .edit-card .card-body {
-                padding: 1.25rem;
+                padding: 1rem;
+            }
+
+            .ea-page .edit-card .d-flex.align-items-center.justify-content-between.gap-2 {
+                flex-wrap: wrap;
+            }
+
+            .ea-page .edit-card .d-flex.align-items-center.gap-2 {
+                flex-wrap: wrap;
+            }
+
+            .ea-page .ea-file-box {
+                overflow-wrap: anywhere;
+            }
+
+            .ea-page .ea-actions {
+                flex-direction: column;
+            }
+
+            .ea-page .ea-actions .btn {
+                width: 100%;
+                white-space: normal;
             }
         }
     </style>
@@ -342,36 +363,71 @@
                             @endunless
                         </div>
                     @endif
-                    <div class="mt-3">
-                        <label class="form-label" for="referenceNumberInput">Retyped Reference Number 1</label>
-                           <input type="text" name="reference_number" id="referenceNumberInput"
-                               class="form-control @error('reference_number') is-invalid @enderror" required
-                               value="{{ old('reference_number', $ad->reference_number ?? $ad->order_ref ?? '') }}"
-                               placeholder="Enter first retyped reference number">
-                        @error('reference_number')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
+                    <div class="mt-4">
+                        <div class="section-title">Ad Pro Reference Numbers</div>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label" for="referenceNumberInput">Ad Pro Lahipita Reference Number</label>
+                                <input type="text" name="lahipita_reference_number" id="referenceNumberInput"
+                                       class="form-control @error('lahipita_reference_number') is-invalid @enderror" required
+                                       value="{{ old('lahipita_reference_number', $ad->lahipita_reference_number ?? '') }}"
+                                       placeholder="Enter Lahipita Reference Number">
+                                @error('lahipita_reference_number')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="secondReferenceNumberInput">Ad Pro HitAd Reference Number</label>
+                                <input type="text" name="hitad_reference_number" id="secondReferenceNumberInput"
+                                       class="form-control @error('hitad_reference_number') is-invalid @enderror"
+                                       value="{{ old('hitad_reference_number', $ad->hitad_reference_number ?? '') }}"
+                                       placeholder="Enter HitAd Reference Number">
+                                @error('hitad_reference_number')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="thirdReferenceNumberInput">Ad Pro Web Reference Number</label>
+                                <input type="text" name="web_reference_number" id="thirdReferenceNumberInput"
+                                       class="form-control @error('web_reference_number') is-invalid @enderror"
+                                       value="{{ old('web_reference_number', $ad->web_reference_number ?? '') }}"
+                                       placeholder="Enter Web Reference Number">
+                                @error('web_reference_number')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
                     </div>
-                    <div class="mt-3">
-                        <label class="form-label" for="secondReferenceNumberInput">Retyped Reference Number 2</label>
-                        <input type="text" name="retyped_reference_number_2" id="secondReferenceNumberInput"
-                               class="form-control @error('retyped_reference_number_2') is-invalid @enderror"
-                               value="{{ old('retyped_reference_number_2', $ad->retyped_reference_number_2 ?? '') }}"
-                               placeholder="Enter second retyped reference number">
-                        @error('retyped_reference_number_2')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    <div class="mt-3">
-                        <label class="form-label" for="thirdReferenceNumberInput">Retyped Reference Number 3</label>
-                        <input type="text" name="retyped_reference_number_3" id="thirdReferenceNumberInput"
-                               class="form-control @error('retyped_reference_number_3') is-invalid @enderror"
-                               value="{{ old('retyped_reference_number_3', $ad->retyped_reference_number_3 ?? '') }}"
-                               placeholder="Enter third retyped reference number">
-                        @error('retyped_reference_number_3')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+                    @if($showAdditionalReferenceNumbers)
+                        <div class="mt-4">
+                            <div class="section-title">Box Numbers</div>
+                            <div class="row g-3">
+                                @php
+                                    $additionalReferenceLabels = [
+                                        'lahipita_metromonial_ref' => 'Lahipita Metromonial',
+                                        'hitad_metromonial_ref' => 'Hitad Metromonial',
+                                        'web_ad_metromonial_ref' => 'Web ad Metromonial',
+                                    ];
+                                @endphp
+                                @foreach($additionalReferenceLabels as $field => $referenceLabel)
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="{{ $field }}">{{ $referenceLabel }}</label>
+                                        <input
+                                            type="text"
+                                            name="{{ $field }}"
+                                            id="{{ $field }}"
+                                            class="form-control @error($field) is-invalid @enderror"
+                                            value="{{ old($field, $ad->{$field} ?? '') }}"
+                                            placeholder="Enter {{ $referenceLabel }}"
+                                        >
+                                        @error($field)
+                                            <div class="invalid-feedback">{{ $message }}</div>
+                                        @enderror
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
 
                     <input type="hidden" name="retyped_advertisement_description_done" id="retypedDescriptionDoneInput" value="{{ $retypedDone ? 1 : 0 }}">
                     @error('retyped_advertisement_description')
@@ -1063,6 +1119,19 @@
                     if (sendToTranslationBtn) {
                         sendToTranslationBtn.addEventListener('click', function () {
                             var csrfToken = document.querySelector('input[name="_token"]');
+                            var requestData = {
+                                retyped_advertisement_description: retypedDescriptionBox.value,
+                                retyped_description_confirmed: retypedDoneInput.value,
+                                lahipita_reference_number: referenceNumberInput.value,
+                                hitad_reference_number: secondReferenceNumberInput ? secondReferenceNumberInput.value : '',
+                                web_reference_number: thirdReferenceNumberInput ? thirdReferenceNumberInput.value : ''
+                            };
+
+                            ['hitad_metromonial_ref', 'lahipita_metromonial_ref', 'web_ad_metromonial_ref'].forEach(function (field) {
+                                var input = document.getElementById(field);
+                                if (input) requestData[field] = input.value;
+                            });
+
                             sendToTranslationBtn.disabled = true;
 
                             fetch(sendToTranslationBtn.dataset.url, {
@@ -1073,13 +1142,7 @@
                                     'Content-Type': 'application/json',
                                     'X-CSRF-TOKEN': csrfToken ? csrfToken.value : ''
                                 },
-                                body: JSON.stringify({
-                                    retyped_advertisement_description: retypedDescriptionBox.value,
-                                    retyped_description_confirmed: retypedDoneInput.value,
-                                    reference_number: referenceNumberInput.value,
-                                    retyped_reference_number_2: secondReferenceNumberInput ? secondReferenceNumberInput.value : '',
-                                    retyped_reference_number_3: thirdReferenceNumberInput ? thirdReferenceNumberInput.value : ''
-                                })
+                                body: JSON.stringify(requestData)
                             }).then(function (response) {
                                 return response.json().then(function (data) {
                                     if (!response.ok) {
