@@ -25,7 +25,11 @@ class TeamAreaPermissions
         'lahipita_web_combined_ads' => [
             'label' => 'Lahipita Web Combined Ads',
             'path' => 'advertisements/lahipita/web-combined-ads',
-            'patterns' => [['GET', 'advertisements/lahipita/web-combined-ads']],
+            'roles' => ['team chandana'],
+            'patterns' => [
+                ['GET', 'advertisements/lahipita/web-combined-ads'],
+                ['POST', 'advertisements/lahipita/web-combined-ads/*/view'],
+            ],
         ],
         'translate' => [
             'label' => 'Translate',
@@ -81,7 +85,11 @@ class TeamAreaPermissions
             return false;
         }
 
-        if (!Schema::hasTable('admin_area_permissions')) {
+        if (isset(self::AREAS[$area]['roles'])) {
+            return in_array($role, self::AREAS[$area]['roles'], true);
+        }
+
+        if (!$adminId || !Schema::hasTable('admin_area_permissions')) {
             return false;
         }
 
@@ -95,16 +103,25 @@ class TeamAreaPermissions
     {
         $role = strtolower(trim($role));
 
-        if (!$adminId || !self::isTeamRole($role) || !Schema::hasTable('admin_area_permissions')) {
+        if (!$adminId || !self::isTeamRole($role)) {
             return [];
         }
 
-        $grantedKeys = DB::table('admin_area_permissions')
-            ->where('admin_id', $adminId)
-            ->pluck('area_key')
-            ->all();
+        $grantedKeys = [];
+        if (Schema::hasTable('admin_area_permissions')) {
+            $grantedKeys = DB::table('admin_area_permissions')
+                ->where('admin_id', $adminId)
+                ->pluck('area_key')
+                ->all();
+        }
 
-        return array_intersect_key(self::AREAS, array_flip($grantedKeys));
+        return array_filter(self::AREAS, function (array $area, string $areaKey) use ($role, $grantedKeys): bool {
+            if (isset($area['roles'])) {
+                return in_array($role, $area['roles'], true);
+            }
+
+            return in_array($areaKey, $grantedKeys, true);
+        }, ARRAY_FILTER_USE_BOTH);
     }
 
     public static function areaForRequest(Request $request): ?string

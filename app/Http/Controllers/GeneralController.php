@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\TeamAreaActivityLog;
+use App\Support\TeamAreaPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
@@ -2409,7 +2410,7 @@ class GeneralController extends Controller
 
     private function listWebCombinedAdvertisements(Request $request, string $publication)
     {
-        $ads = DB::table('advertisements')
+        $query = DB::table('advertisements')
             ->join('customers', 'advertisements.customer_id', '=', 'customers.id')
             ->join('categories', 'advertisements.category_id', '=', 'categories.id')
             ->leftJoin('admins as viewer_admin', 'advertisements.viewed_by_admin_id', '=', 'viewer_admin.id')
@@ -2432,8 +2433,14 @@ class GeneralController extends Controller
                         THEN COALESCE(categories.category_name_si, categories.category_name_en)
                     ELSE COALESCE(categories.category_name_en, categories.category_name_si)
                 END as category_name")
-            )
-            ->orderByDesc('advertisements.id')
+            );
+
+        $role = (string) data_get(session('user'), 'role', '');
+        if (TeamAreaPermissions::isTeamRole($role)) {
+            $query->whereNull('advertisements.viewed_by_admin_id');
+        }
+
+        $ads = $query->orderByDesc('advertisements.id')
             ->paginate(30)
             ->withQueryString();
 
@@ -3331,11 +3338,21 @@ public function viewLahipitaApprovedAdvertisementOnce($id)
     return $this->viewApprovedAdvertisementOnce($id, 'lahipita');
 }
 
+public function viewHitadWebCombinedAdvertisementOnce($id)
+{
+    return $this->viewApprovedAdvertisementOnce($id, 'hitad_print', false);
+}
+
+public function viewLahipitaWebCombinedAdvertisementOnce($id)
+{
+    return $this->viewApprovedAdvertisementOnce($id, 'lahipita', false);
+}
+
 
 /**
- * Preserve the first-view audit details and allow repeated retrieval.
+ * Preserve first-view audit details and optionally allow repeated retrieval.
  */
-private function viewApprovedAdvertisementOnce($id, string $publication)
+private function viewApprovedAdvertisementOnce($id, string $publication, bool $allowRetrieve = true)
 {
     $adminId = data_get(session('user'), 'id');
 
@@ -3364,8 +3381,17 @@ private function viewApprovedAdvertisementOnce($id, string $publication)
             ->with('error', 'This advertisement is not approved.');
     }
 
+    if (!$allowRetrieve && (int) ($ad->web_combined_ad_hitadlk ?? 0) !== 1) {
+        abort(404);
+    }
+
+    if (!$allowRetrieve && !empty($ad->viewed_by_admin_id)) {
+        return redirect()->back()
+            ->with('error', 'This advertisement has already been viewed and cannot be retrieved again.');
+    }
+
     if (empty($ad->viewed_by_admin_id)) {
-        DB::table('advertisements')
+        $updated = DB::table('advertisements')
             ->where('id', $id)
             ->whereNull('viewed_by_admin_id')
             ->update([
@@ -3373,6 +3399,11 @@ private function viewApprovedAdvertisementOnce($id, string $publication)
                 'viewed_at' => now(),
                 'updated_at' => now(),
             ]);
+
+        if (!$allowRetrieve && !$updated) {
+            return redirect()->back()
+                ->with('error', 'This advertisement has already been viewed and cannot be retrieved again.');
+        }
     }
 
     /*

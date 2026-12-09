@@ -43,15 +43,21 @@
                                     <td>{{ ucwords($admin->role) }}</td>
                                     @foreach($areas as $areaKey => $area)
                                         <td class="text-center">
-                                            <input
-                                                class="form-check-input"
-                                                type="checkbox"
-                                                name="permissions[{{ $admin->id }}][]"
-                                                value="{{ $areaKey }}"
-                                                aria-label="{{ $admin->admin_name }} access to {{ $area['label'] }}"
-                                                disabled
-                                                {{ in_array($areaKey, $permissions[$admin->id] ?? [], true) ? 'checked' : '' }}
-                                            >
+                                            @if(isset($area['roles']))
+                                                <span class="text-muted small">
+                                                    {{ in_array(strtolower(trim($admin->role)), $area['roles'], true) ? 'Fixed access' : 'Unavailable' }}
+                                                </span>
+                                            @else
+                                                <input
+                                                    class="form-check-input"
+                                                    type="checkbox"
+                                                    name="permissions[{{ $admin->id }}][]"
+                                                    value="{{ $areaKey }}"
+                                                    aria-label="{{ $admin->admin_name }} access to {{ $area['label'] }}"
+                                                    disabled
+                                                    {{ in_array($areaKey, $permissions[$admin->id] ?? [], true) ? 'checked' : '' }}
+                                                >
+                                            @endif
                                         </td>
                                     @endforeach
                                 </tr>

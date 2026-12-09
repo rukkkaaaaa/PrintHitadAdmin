@@ -66,18 +66,22 @@
                             </td>
                             @endif
                             <td class="text-end">
-                                @php
-                                    $viewUrl = $ad->publication === 'lahipita'
-                                        ? url('/advertisements/lahipita/approved/' . $ad->id . '/view')
-                                        : url('/advertisements/hitad/approved/' . $ad->id . '/view');
-                                @endphp
-                                <form method="POST" action="{{ $viewUrl }}" class="d-inline">
-                                    @csrf
-                                    <button type="submit" class="btn btn-sm btn-outline-info">
-                                        <i class="bx bx-show"></i>
-                                        {{ $ad->viewed_by_admin_id ? 'Retrieve' : 'View' }}
-                                    </button>
-                                </form>
+                                @if(empty($ad->viewed_by_admin_id))
+                                    @php
+                                        $viewUrl = $ad->publication === 'lahipita'
+                                            ? url('/advertisements/lahipita/web-combined-ads/' . $ad->id . '/view')
+                                            : url('/advertisements/hitad/web-combined-ads/' . $ad->id . '/view');
+                                    @endphp
+                                    <form method="POST" action="{{ $viewUrl }}" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-info">
+                                            <i class="bx bx-show"></i>
+                                            View
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="badge bg-secondary">Viewed</span>
+                                @endif
                             </td>
                         </tr>
                     @empty

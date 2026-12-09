@@ -266,6 +266,8 @@ Route::post(
     Route::get('/all-print-ads', [GeneralController::class, 'getAllPrintAdvertisements']);
     Route::get('/web-combined-ads', [GeneralController::class, 'getWebCombinedAdvertisements']);
     Route::get('/advertisements/lahipita/web-combined-ads', [GeneralController::class, 'getLahipitaWebCombinedAdvertisements']);
+    Route::post('/advertisements/hitad/web-combined-ads/{id}/view', [GeneralController::class, 'viewHitadWebCombinedAdvertisementOnce']);
+    Route::post('/advertisements/lahipita/web-combined-ads/{id}/view', [GeneralController::class, 'viewLahipitaWebCombinedAdvertisementOnce']);
 
     Route::get('/publication-deadlines', [GeneralController::class, 'getPublicationDeadlines']);
     Route::post('/publication-deadlines', [GeneralController::class, 'updatePublicationDeadlines']);

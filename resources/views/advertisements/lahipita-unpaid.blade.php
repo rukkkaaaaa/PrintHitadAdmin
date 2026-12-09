@@ -94,7 +94,7 @@
                         <tr>
                             <td>{{ $ad->id }}</td>
                             <td>{{ $ad->customer->customer_name }}</td>
-                            <td>{{ $ad->category->category_name }}</td>
+                            <td>{{ $ad->category?->category_name_si ?: ($ad->category?->category_name_en ?? '-') }}</td>
 
                             <td>
                                 {{ \Illuminate\Support\Str::limit($ad->advertisement_description, 40) }}

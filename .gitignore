@@ -7,6 +7,10 @@
 /database/migrations/*
 !/database/migrations/2026_10_08_000001_create_admin_area_permissions_table.php
 !/database/migrations/2026_10_09_000001_create_team_area_activity_logs_table.php
+!/database/migrations/2026_12_07_000001_add_additional_reference_numbers_to_advertisements_table.php
+!/database/migrations/2026_12_07_000002_rename_additional_reference_columns.php
+!/database/migrations/2026_12_07_000003_swap_hitad_lahipita_metromonial_refs.php
+!/database/migrations/2026_12_08_000001_rename_advertisement_reference_columns.php
 /public/build
 /public/hot
 /public/storage

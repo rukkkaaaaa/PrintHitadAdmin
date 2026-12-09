@@ -49,34 +49,61 @@
 
         <!-- Ad Info -->
         <p><strong>Description:</strong> {{ $ad->advertisement_description }}</p>
-        <p><strong>Retyped Description:</strong> {{ $ad->retyped_advertisement_description ?: '—' }}</p>
+        <p class="d-flex align-items-center gap-2 flex-wrap">
+            <span><strong>Retyped Description:</strong> {{ $ad->retyped_advertisement_description ?: '—' }}</span>
+            @if(filled($ad->retyped_advertisement_description))
+                <button type="button" class="btn btn-sm btn-outline-secondary copy-reference-btn"
+                        data-copy-value="{{ $ad->retyped_advertisement_description }}"
+                        data-copy-label="Retyped Description">
+                    Copy
+                </button>
+            @endif
+        </p>
+        @php
+            $adProReferences = [
+                'Ad Pro Lahipita' => $ad->lahipita_reference_number,
+                'Ad Pro HitAd' => $ad->hitad_reference_number,
+                'Ad Pro Web' => $ad->web_reference_number,
+                'Translated Reference Number' => $ad->translated_reference_number,
+            ];
+            $boxReferences = [
+                'Lahipita Metromonial' => $ad->lahipita_metromonial_ref,
+                'HitAd Metromonial' => $ad->hitad_metromonial_ref,
+                'Web Ad Metromonial' => $ad->web_ad_metromonial_ref,
+            ];
+        @endphp
         <h5 class="mt-3 mb-2">Ad Pro Reference Numbers</h5>
         <div class="row g-3">
-            <div class="col-md-4">
-                <p><strong>Ad Pro Lahipita:</strong> {{ $ad->lahipita_reference_number ?: '—' }}</p>
-            </div>
-            <div class="col-md-4">
-                <p><strong>Ad Pro HitAd:</strong> {{ $ad->hitad_reference_number ?: '—' }}</p>
-            </div>
-            <div class="col-md-4">
-                <p><strong>Ad Pro Web:</strong> {{ $ad->web_reference_number ?: '—' }}</p>
-            </div>
-            <div class="col-md-4">
-                <p><strong>Translated Reference Number:</strong> {{ $ad->translated_reference_number ?: '—' }}</p>
-            </div>
+            @foreach($adProReferences as $referenceLabel => $referenceValue)
+                <div class="col-md-4">
+                    <p class="d-flex align-items-center gap-2 flex-wrap mb-0">
+                        <span><strong>{{ $referenceLabel }}:</strong> {{ $referenceValue ?: '—' }}</span>
+                        @if(filled($referenceValue))
+                            <button type="button" class="btn btn-sm btn-outline-secondary copy-reference-btn"
+                                    data-copy-value="{{ $referenceValue }}" data-copy-label="{{ $referenceLabel }}">
+                                Copy
+                            </button>
+                        @endif
+                    </p>
+                </div>
+            @endforeach
         </div>
 
         <h5 class="mt-2 mb-2">Box Numbers</h5>
         <div class="row g-3">
-            <div class="col-md-4">
-                <p><strong>Lahipita Metromonial:</strong> {{ $ad->lahipita_metromonial_ref ?: '—' }}</p>
-            </div>
-            <div class="col-md-4">
-                <p><strong>HitAd Metromonial:</strong> {{ $ad->hitad_metromonial_ref ?: '—' }}</p>
-            </div>
-            <div class="col-md-4">
-                <p><strong>Web Ad Metromonial:</strong> {{ $ad->web_ad_metromonial_ref ?: '—' }}</p>
-            </div>
+            @foreach($boxReferences as $referenceLabel => $referenceValue)
+                <div class="col-md-4">
+                    <p class="d-flex align-items-center gap-2 flex-wrap mb-0">
+                        <span><strong>{{ $referenceLabel }}:</strong> {{ $referenceValue ?: '—' }}</span>
+                        @if(filled($referenceValue))
+                            <button type="button" class="btn btn-sm btn-outline-secondary copy-reference-btn"
+                                    data-copy-value="{{ $referenceValue }}" data-copy-label="{{ $referenceLabel }}">
+                                Copy
+                            </button>
+                        @endif
+                    </p>
+                </div>
+            @endforeach
         </div>
         <hr>
 
@@ -311,4 +338,56 @@
 
 
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('click', function (event) {
+    var button = event.target.closest('.copy-reference-btn');
+    if (!button) return;
+
+    var value = button.dataset.copyValue || '';
+    var originalText = button.textContent.trim();
+
+    function showResult(success) {
+        button.textContent = success ? 'Copied!' : 'Copy failed';
+        button.setAttribute('aria-label', success
+            ? button.dataset.copyLabel + ' copied'
+            : 'Could not copy ' + button.dataset.copyLabel);
+        window.setTimeout(function () {
+            button.textContent = originalText;
+            button.setAttribute('aria-label', 'Copy ' + button.dataset.copyLabel);
+        }, 1800);
+    }
+
+    function fallbackCopy() {
+        var temporaryInput = document.createElement('textarea');
+        temporaryInput.value = value;
+        temporaryInput.setAttribute('readonly', '');
+        temporaryInput.style.position = 'fixed';
+        temporaryInput.style.opacity = '0';
+        document.body.appendChild(temporaryInput);
+        temporaryInput.select();
+
+        var copied = false;
+        try {
+            copied = document.execCommand('copy');
+        } finally {
+            temporaryInput.remove();
+        }
+
+        showResult(copied);
+    }
+
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(value)
+            .then(function () { showResult(true); })
+            .catch(fallbackCopy);
+        return;
+    }
+
+    fallbackCopy();
+});
+</script>
+@endpush
+
 @endsection

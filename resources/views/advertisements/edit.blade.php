@@ -826,7 +826,8 @@
                         <i class="bx bx-check-circle"></i>
                             Approve
                     </button>
-                    <a href="{{ url('/advertisements') }}" class="btn btn-secondary" >
+                    <a href="{{ url('/advertisements') }}" class="btn btn-secondary"
+                       onclick="if (window.history.length > 1) { window.history.back(); return false; }">
                         Cancel
                     </a>
                     @endif

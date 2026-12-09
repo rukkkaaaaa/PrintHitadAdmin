@@ -40,7 +40,10 @@ class TeamAccessController extends Controller
     {
         $this->authorizeAccessManagement();
 
-        $areaKeys = array_keys(TeamAreaPermissions::AREAS);
+        $areaKeys = array_keys(array_filter(
+            TeamAreaPermissions::AREAS,
+            fn ($area) => !isset($area['roles'])
+        ));
         $validated = $request->validate([
             'permissions' => ['sometimes', 'array'],
             'permissions.*' => ['array'],
