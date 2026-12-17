@@ -70,6 +70,8 @@ Route::middleware(['auth.session.custom', 'prevent.back', 'log.activity', 'log.t
         ->name('translation.queue');
     Route::get('/advertisements/lahipita/translate/history', [TranslationController::class, 'completedByCurrentUser'])
         ->name('translation.queue.history');
+    Route::get('/advertisements/lahipita/translate/history/pdf', [TranslationController::class, 'downloadCompletedByCurrentUser'])
+        ->name('translation.queue.history.pdf');
     Route::get('/advertisements/lahipita/translate/{id}', [TranslationController::class, 'show'])
         ->name('translation.queue.show');
     Route::post('/advertisements/lahipita/translate/{id}/complete', [TranslationController::class, 'complete'])

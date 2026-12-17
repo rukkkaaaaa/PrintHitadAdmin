@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Support\TeamAreaActivityLog;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
@@ -73,19 +75,68 @@ class TranslationController extends Controller
         return view('translations.index', compact('advertisements'));
     }
 
-    public function completedByCurrentUser()
+    private function normalizedDateInput(Request $request, string $key): ?string
+    {
+        if (!$request->filled($key)) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse((string) $request->input($key))->toDateString();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    private function completedTranslationsQuery($adminId, ?string $translatedDateFrom, ?string $translatedDateTo)
+    {
+        $query = DB::table('advertisements')
+            ->leftJoin('admins as translator', 'advertisements.approved_by_admin_id', '=', 'translator.id')
+            ->where('advertisements.publication', 'lahipita')
+            ->whereNotNull('advertisements.translation_requested_at')
+            ->where('advertisements.translated_advertisement_description_done', true)
+            ->where('advertisements.approved_by_admin_id', $adminId);
+
+        if ($translatedDateFrom) {
+            $query->where(
+                'advertisements.approved_at',
+                '>=',
+                Carbon::parse($translatedDateFrom)->startOfDay()->toDateTimeString()
+            );
+        }
+
+        if ($translatedDateTo) {
+            $query->where(
+                'advertisements.approved_at',
+                '<',
+                Carbon::parse($translatedDateTo)->addDay()->startOfDay()->toDateTimeString()
+            );
+        }
+
+        return $query;
+    }
+
+    private function translatedDateRange(Request $request): array
+    {
+        $from = $this->normalizedDateInput($request, 'translated_date_from');
+        $to = $this->normalizedDateInput($request, 'translated_date_to');
+
+        if ($from && $to && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+
+        return [$from, $to];
+    }
+
+    public function completedByCurrentUser(Request $request)
     {
         $this->authorizeQueueViewer();
 
         $adminId = data_get(session('user'), 'id');
         abort_unless($adminId, 403);
 
-        $advertisements = DB::table('advertisements')
-            ->leftJoin('admins as translator', 'advertisements.approved_by_admin_id', '=', 'translator.id')
-            ->where('advertisements.publication', 'lahipita')
-            ->whereNotNull('advertisements.translation_requested_at')
-            ->where('advertisements.translated_advertisement_description_done', true)
-            ->where('advertisements.approved_by_admin_id', $adminId)
+        [$translatedDateFrom, $translatedDateTo] = $this->translatedDateRange($request);
+        $advertisements = $this->completedTranslationsQuery($adminId, $translatedDateFrom, $translatedDateTo)
             ->orderByDesc('advertisements.approved_at')
             ->select(
                 'advertisements.id',
@@ -98,7 +149,41 @@ class TranslationController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('translations.completed', compact('advertisements'));
+        return view('translations.completed', compact('advertisements', 'translatedDateFrom', 'translatedDateTo'));
+    }
+
+    public function downloadCompletedByCurrentUser(Request $request)
+    {
+        $this->authorizeQueueViewer();
+
+        $adminId = data_get(session('user'), 'id');
+        abort_unless($adminId, 403);
+
+        [$translatedDateFrom, $translatedDateTo] = $this->translatedDateRange($request);
+        $advertisements = $this->completedTranslationsQuery($adminId, $translatedDateFrom, $translatedDateTo)
+            ->orderByDesc('advertisements.approved_at')
+            ->select(
+                'advertisements.id',
+                'advertisements.retyped_advertisement_description',
+                'advertisements.translated_advertisement_description',
+                'advertisements.translated_reference_number',
+                'advertisements.approved_at',
+                'translator.admin_name as translated_by_name'
+            )
+            ->get();
+
+        $filename = 'my-translated-ads-' . $adminId;
+        if ($translatedDateFrom || $translatedDateTo) {
+            $filename .= '-' . ($translatedDateFrom ?: 'start') . '-to-' . ($translatedDateTo ?: 'end');
+        }
+
+        return Pdf::loadView('translations.completed-pdf', compact(
+            'advertisements',
+            'translatedDateFrom',
+            'translatedDateTo'
+        ))
+            ->setPaper('a4', 'landscape')
+            ->download($filename . '.pdf');
     }
 
     public function show($id)
