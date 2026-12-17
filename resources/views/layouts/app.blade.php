@@ -92,10 +92,6 @@
         return;
       }
 
-      if (/^\/advertisements\/lahipita\/translate\/[^/]+$/.test(path) &&
-          !window.confirm('Are you sure you want to open this translation?')) {
-        event.preventDefault();
-      }
     });
 
     document.addEventListener('submit', function (event) {

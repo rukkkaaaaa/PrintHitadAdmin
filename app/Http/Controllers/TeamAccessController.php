@@ -24,9 +24,10 @@ class TeamAccessController extends Controller
             ->whereIn('role', array_values(TeamAreaPermissions::TEAMS))
             ->orderBy('role')
             ->orderBy('admin_name')
-            ->get();
+            ->orderBy('id')
+            ->paginate(10);
         $permissions = DB::table('admin_area_permissions')
-            ->whereIn('admin_id', $admins->pluck('id'))
+            ->whereIn('admin_id', $admins->getCollection()->pluck('id'))
             ->get(['admin_id', 'area_key'])
             ->groupBy('admin_id')
             ->map(fn ($rows) => $rows->pluck('area_key')->all())
@@ -45,6 +46,9 @@ class TeamAccessController extends Controller
             fn ($area) => !isset($area['roles'])
         ));
         $validated = $request->validate([
+            'team_admin_ids' => ['sometimes', 'array'],
+            'team_admin_ids.*' => ['required', 'integer', 'distinct'],
+            'page' => ['nullable', 'integer', 'min:1'],
             'permissions' => ['sometimes', 'array'],
             'permissions.*' => ['array'],
             'permissions.*.*' => ['string', Rule::in($areaKeys)],
@@ -55,11 +59,11 @@ class TeamAccessController extends Controller
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
-        $submittedIds = array_map('intval', array_keys($validated['permissions'] ?? []));
+        $submittedIds = array_map('intval', $validated['team_admin_ids'] ?? []);
         abort_unless(count(array_diff($submittedIds, $teamAdminIds)) === 0, 422);
 
-        DB::transaction(function () use ($validated, $areaKeys, $teamAdminIds) {
-            foreach ($teamAdminIds as $adminId) {
+        DB::transaction(function () use ($validated, $areaKeys, $submittedIds) {
+            foreach ($submittedIds as $adminId) {
                 $selected = array_values(array_unique($validated['permissions'][$adminId] ?? []));
                 DB::table('admin_area_permissions')->where('admin_id', $adminId)->delete();
 
@@ -74,6 +78,7 @@ class TeamAccessController extends Controller
             }
         });
 
-        return redirect('/team-access')->with('success', 'Team access updated successfully.');
+        return redirect('/team-access?page=' . max(1, (int) ($validated['page'] ?? 1)))
+            ->with('success', 'Team access updated successfully.');
     }
 }

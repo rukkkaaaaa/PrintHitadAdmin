@@ -73,6 +73,34 @@ class TranslationController extends Controller
         return view('translations.index', compact('advertisements'));
     }
 
+    public function completedByCurrentUser()
+    {
+        $this->authorizeQueueViewer();
+
+        $adminId = data_get(session('user'), 'id');
+        abort_unless($adminId, 403);
+
+        $advertisements = DB::table('advertisements')
+            ->leftJoin('admins as translator', 'advertisements.approved_by_admin_id', '=', 'translator.id')
+            ->where('advertisements.publication', 'lahipita')
+            ->whereNotNull('advertisements.translation_requested_at')
+            ->where('advertisements.translated_advertisement_description_done', true)
+            ->where('advertisements.approved_by_admin_id', $adminId)
+            ->orderByDesc('advertisements.approved_at')
+            ->select(
+                'advertisements.id',
+                'advertisements.retyped_advertisement_description',
+                'advertisements.translated_advertisement_description',
+                'advertisements.translated_reference_number',
+                'advertisements.approved_at',
+                'translator.admin_name as translated_by_name'
+            )
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('translations.completed', compact('advertisements'));
+    }
+
     public function show($id)
     {
         $this->authorizeQueueViewer();
@@ -108,10 +136,8 @@ class TranslationController extends Controller
 
         abort_unless($advertisement, 404);
 
-        $publication = DB::table('advertisements')->where('id', $id)->value('publication') ?? 'hitad_print';
-
         $validated = $request->validate([
-            'translated_advertisement_description' => ['required', 'string', $this->descriptionWordLimitRule((string) $publication)],
+            'translated_advertisement_description' => ['required', 'string'],
             'translated_reference_number' => [
                 'required',
                 'string',

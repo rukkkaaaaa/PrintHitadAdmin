@@ -9,7 +9,12 @@
 @endphp
 <div style="min-height: calc(100vh - 220px); display:flex; flex-direction:column;">
     <div class="container mt-4">
-        <h2 class="mb-3">Translation Queue</h2>
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h2 class="mb-0">Translation Queue</h2>
+            <a href="{{ route('translation.queue.history') }}" class="btn btn-outline-primary">
+                My Translated Ads
+            </a>
+        </div>
 
         <style>
             .ads-card { border-radius: 12px; box-shadow: 0 6px 18px rgba(18,38,63,0.06); overflow: hidden; }

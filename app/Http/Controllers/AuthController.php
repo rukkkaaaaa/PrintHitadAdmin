@@ -273,7 +273,8 @@ class AuthController extends Controller
 
         $users = $query
             ->orderByDesc('created_at')
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         $editUser = null;
         if ($request->filled('edit')) {

@@ -107,7 +107,7 @@
                 <tbody>
                     @forelse($users as $index => $user)
                         <tr>
-                            <td>{{ $index + 1 }}</td>
+                            <td>{{ $users->firstItem() + $index }}</td>
                             <td>{{ $user->name }}</td>
                             <td>{{ $user->email }}</td>
                             <td>{{ $user->role ?? 'N/A' }}</td>
@@ -127,6 +127,9 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+        <div class="card-footer d-flex justify-content-center">
+            {{ $users->links() }}
         </div>
     </div>
 

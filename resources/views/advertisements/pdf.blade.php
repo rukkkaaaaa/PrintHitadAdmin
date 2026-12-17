@@ -109,6 +109,11 @@
         </tr>
 
         <tr>
+            <td class="label">Translated Description</td>
+            <td>{{ $ad->translated_advertisement_description ?: '-' }}</td>
+        </tr>
+
+        <tr>
             <td class="label">Publication</td>
             <td>{{ $ad->publication }}</td>
         </tr>

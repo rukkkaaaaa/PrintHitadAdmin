@@ -25,6 +25,7 @@
             <p class="text-muted">Select work areas for each Team Chandana or Team Nalaka account. Unselected areas are denied. Other user roles are not affected.</p>
             <form method="POST" action="{{ url('/team-access') }}">
                 @csrf
+                <input type="hidden" name="page" value="{{ $admins->currentPage() }}">
                 <div class="table-responsive">
                     <table class="table table-bordered align-middle">
                         <thead class="table-light">
@@ -39,7 +40,10 @@
                         <tbody>
                             @forelse($admins as $admin)
                                 <tr>
-                                    <td>{{ $admin->admin_name }}<br><small class="text-muted">{{ $admin->email }}</small></td>
+                                    <td>
+                                        <input type="hidden" name="team_admin_ids[]" value="{{ $admin->id }}">
+                                        {{ $admin->admin_name }}<br><small class="text-muted">{{ $admin->email }}</small>
+                                    </td>
                                     <td>{{ ucwords($admin->role) }}</td>
                                     @foreach($areas as $areaKey => $area)
                                         <td class="text-center">
@@ -66,6 +70,9 @@
                             @endforelse
                         </tbody>
                     </table>
+                </div>
+                <div class="d-flex justify-content-center mt-3">
+                    {{ $admins->links() }}
                 </div>
                 <div class="d-flex gap-2 mt-4">
                     <button type="button" id="edit-team-access" class="btn btn-outline-primary">Edit</button>

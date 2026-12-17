@@ -59,6 +59,16 @@
                 </button>
             @endif
         </p>
+        <p class="d-flex align-items-center gap-2 flex-wrap">
+            <span><strong>Translated Description:</strong> {{ $ad->translated_advertisement_description ?: '—' }}</span>
+            @if(filled($ad->translated_advertisement_description))
+                <button type="button" class="btn btn-sm btn-outline-secondary copy-reference-btn"
+                        data-copy-value="{{ $ad->translated_advertisement_description }}"
+                        data-copy-label="Translated Description">
+                    Copy
+                </button>
+            @endif
+        </p>
         @php
             $adProReferences = [
                 'Ad Pro Lahipita' => $ad->lahipita_reference_number,

@@ -25,7 +25,6 @@ class TeamAreaPermissions
         'lahipita_web_combined_ads' => [
             'label' => 'Lahipita Web Combined Ads',
             'path' => 'advertisements/lahipita/web-combined-ads',
-            'roles' => ['team chandana'],
             'patterns' => [
                 ['GET', 'advertisements/lahipita/web-combined-ads'],
                 ['POST', 'advertisements/lahipita/web-combined-ads/*/view'],
@@ -37,6 +36,7 @@ class TeamAreaPermissions
             'active_pattern' => 'advertisements/lahipita/translate*',
             'patterns' => [
                 ['GET', 'advertisements/lahipita/translate'],
+                ['GET', 'advertisements/lahipita/translate/history'],
                 ['GET', 'advertisements/lahipita/translate/*'],
                 ['POST', 'advertisements/lahipita/translate/*/complete'],
             ],

@@ -4750,16 +4750,6 @@ private function resolveReportPeriod(Request $request): array
         ];
         $translatedDescriptionRules = [
             $requiresTranslationForApproval ? 'required' : 'nullable','string',
-            function ($attribute, $value, $fail) use ($existingAd) {
-                if ($value === null || trim((string) $value) === '') {
-                    return;
-                }
-                $this->validateDescriptionWordLimit(
-                    (string) ($existingAd->publication ?? 'hitad_print'),
-                    (string) $value,
-                    $fail
-                );
-            },
         ];
 
         $request->validate([
